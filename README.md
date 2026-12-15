@@ -96,6 +96,12 @@ Supplying neither uses the Launchpad pipeline's saved compute environment when `
 
 `work-dir` is optional. Left unset, the action uses the Launchpad pipeline's saved work directory, or else the resolved compute environment's own. A `compute-env` or `compute-env-id` input drops the saved work directory, since it belongs to the saved environment. An explicit `compute-env-id` is taken on trust and skips that lookup, so pair it with `work-dir` if the environment has no default.
 
+## Permissions
+
+In an organization workspace, the token's role decides what the action can do. **Maintain** or above can use every input.
+
+**Launch** can only run an existing `launchpad-name` pipeline. It may set `parameters`, `run-name`, `output-dir`, `head-job-cpus`, `head-job-memory-mb` and `label-ids` (no resource labels). `nextflow-config` must be unset, and every other input must be unset or equal the saved value. Since `pipeline` defaults to the current repository, it must match the saved repository URL exactly, and the saved pipeline needs its own work directory. Launching without `launchpad-name`, or creating a missing Launchpad pipeline, needs Maintain.
+
 ## Inputs
 
 Only `access-token` is required.
