@@ -13,6 +13,8 @@ export interface ActionInputs {
   readonly computeEnvName: string | undefined;
   readonly launchpadName: string | undefined;
   readonly launch: ApiWorkflowLaunchRequest;
+  readonly plugins: readonly string[] | undefined;
+  readonly githubToken: string;
   readonly wait: WaitMode;
   readonly timeoutMs: number | undefined;
 }
@@ -273,6 +275,17 @@ export function readActionInputs(): Effect.Effect<ActionInputs, InputValidationE
       yield* readTargetInputs();
     const launchpadName = optionalString("launchpad-name");
 
+    // Each id is written into a config block, so only plain plugin ids pass.
+    const plugins = parseOptionalStringList(core.getInput("plugins"));
+    const badPlugin = plugins?.find((id) => !/^[\w.-]+(@[\w.+-]+)?$/u.test(id));
+    if (badPlugin !== undefined) {
+      return yield* new InputValidationError({
+        input: "plugins",
+        message: `must be plugin ids like nf-slack@0.5.0; got '${badPlugin}'`,
+      });
+    }
+    const githubToken = core.getInput("github-token").trim();
+
     const waitRaw = core.getInput("wait") || "running";
     const waitResult = Schema.decodeUnknownResult(WaitModeSchema)(waitRaw);
     if (Result.isFailure(waitResult)) {
@@ -332,6 +345,8 @@ export function readActionInputs(): Effect.Effect<ActionInputs, InputValidationE
       computeEnvName,
       launchpadName,
       launch,
+      plugins,
+      githubToken,
       wait,
       timeoutMs,
     };

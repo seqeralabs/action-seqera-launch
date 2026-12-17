@@ -86,7 +86,7 @@ function isTransientStatus(statusCode: number): boolean {
   return statusCode === 429 || statusCode >= 500;
 }
 
-function defaultHttpTransport(): SeqeraHttpTransport {
+export function defaultHttpTransport(): SeqeraHttpTransport {
   const client = new HttpClient();
   return {
     get: (url, headers) => client.get(url, headers),

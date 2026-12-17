@@ -100,35 +100,53 @@ Supplying neither uses the Launchpad pipeline's saved compute environment when `
 
 Only `access-token` is required.
 
-| Input                | Default                       | Description                                                               |
-| -------------------- | ----------------------------- | ------------------------------------------------------------------------- |
-| `access-token`       | —                             | **Required.** Seqera Platform access token.                               |
-| `api-endpoint`       | `https://api.cloud.seqera.io` | Seqera Platform API endpoint.                                             |
-| `workspace-id`       | —                             | Workspace ID. Defaults to the user workspace.                             |
-| `compute-env-id`     | —                             | Compute environment ID to launch into.                                    |
-| `compute-env`        | —                             | Compute environment name. Ignored when `compute-env-id` is set.           |
-| `pipeline`           | current repository            | Pipeline to launch.                                                       |
-| `launchpad-name`     | —                             | Launch this Launchpad pipeline with inputs overlaid; create it if absent. |
-| `revision`           | —                             | Pipeline revision, branch, tag, or commit.                                |
-| `work-dir`           | saved, else compute env's     | Pipeline work directory.                                                  |
-| `parameters`         | —                             | Pipeline parameters, as YAML or JSON.                                     |
-| `profiles`           | —                             | Nextflow config profiles, one per line or comma-separated.                |
-| `run-name`           | —                             | Name for the run.                                                         |
-| `nextflow-config`    | —                             | Additional Nextflow configuration.                                        |
-| `pre-run-script`     | —                             | Script to run before the pipeline.                                        |
-| `post-run-script`    | —                             | Script to run after the pipeline.                                         |
-| `label-ids`          | —                             | Label IDs to attach to the run, one per line or comma-separated.          |
-| `output-dir`         | —                             | Pipeline output directory.                                                |
-| `stub-run`           | —                             | Run the pipeline in stub mode.                                            |
-| `pull-latest`        | —                             | Pull the latest pipeline revision before launching.                       |
-| `nextflow-version`   | —                             | Nextflow version to use.                                                  |
-| `syntax-parser`      | —                             | Nextflow syntax parser, `v1` or `v2`. Omit to use the default.            |
-| `head-job-cpus`      | —                             | CPUs for the Nextflow head job.                                           |
-| `head-job-memory-mb` | —                             | Memory in MB for the Nextflow head job.                                   |
-| `wait`               | `running`                     | `running`, `completion`, or `none`. See [Waiting](#waiting).              |
-| `timeout`            | —                             | Max time to wait, e.g. `90m`. Unset polls until the job's own time limit. |
+| Input                | Default                       | Description                                                                  |
+| -------------------- | ----------------------------- | ---------------------------------------------------------------------------- |
+| `access-token`       | —                             | **Required.** Seqera Platform access token.                                  |
+| `api-endpoint`       | `https://api.cloud.seqera.io` | Seqera Platform API endpoint.                                                |
+| `workspace-id`       | —                             | Workspace ID. Defaults to the user workspace.                                |
+| `compute-env-id`     | —                             | Compute environment ID to launch into.                                       |
+| `compute-env`        | —                             | Compute environment name. Ignored when `compute-env-id` is set.              |
+| `pipeline`           | current repository            | Pipeline to launch.                                                          |
+| `launchpad-name`     | —                             | Launch this Launchpad pipeline with inputs overlaid; create it if absent.    |
+| `revision`           | —                             | Pipeline revision, branch, tag, or commit.                                   |
+| `work-dir`           | saved, else compute env's     | Pipeline work directory.                                                     |
+| `parameters`         | —                             | Pipeline parameters, as YAML or JSON.                                        |
+| `profiles`           | —                             | Nextflow config profiles, one per line or comma-separated.                   |
+| `run-name`           | —                             | Name for the run.                                                            |
+| `nextflow-config`    | —                             | Additional Nextflow configuration.                                           |
+| `pre-run-script`     | —                             | Script to run before the pipeline.                                           |
+| `plugins`            | —                             | Plugins to add to the pipeline's own. See [Adding plugins](#adding-plugins). |
+| `github-token`       | `github.token`                | Token to read the pipeline's `nextflow.config` when `plugins` is set.        |
+| `post-run-script`    | —                             | Script to run after the pipeline.                                            |
+| `label-ids`          | —                             | Label IDs to attach to the run, one per line or comma-separated.             |
+| `output-dir`         | —                             | Pipeline output directory.                                                   |
+| `stub-run`           | —                             | Run the pipeline in stub mode.                                               |
+| `pull-latest`        | —                             | Pull the latest pipeline revision before launching.                          |
+| `nextflow-version`   | —                             | Nextflow version to use.                                                     |
+| `syntax-parser`      | —                             | Nextflow syntax parser, `v1` or `v2`. Omit to use the default.               |
+| `head-job-cpus`      | —                             | CPUs for the Nextflow head job.                                              |
+| `head-job-memory-mb` | —                             | Memory in MB for the Nextflow head job.                                      |
+| `wait`               | `running`                     | `running`, `completion`, or `none`. See [Waiting](#waiting).                 |
+| `timeout`            | —                             | Max time to wait, e.g. `90m`. Unset polls until the job's own time limit.    |
 
 `resume` and `session-id` are deliberately not exposed. Resuming a run from CI needs a session id carried between workflow runs, which is a design question in its own right.
+
+### Adding plugins
+
+A `plugins` block in `nextflow-config` replaces the pipeline's plugins, so it has to repeat each one and keep their versions in step. The `plugins` input adds to them instead:
+
+```yaml
+- uses: seqeralabs/action-seqera-launch@v1
+  with:
+    access-token: ${{ secrets.SEQERA_ACCESS_TOKEN }}
+    revision: ${{ github.sha }}
+    plugins: nf-slack@0.5.0
+    nextflow-config: |
+      slack { enabled = true }
+```
+
+The action reads `nextflow.config` from the pipeline's GitHub repository at the launch revision, or the default branch when none is set. It then appends one `plugins` block with that file's plugins, any in the Launchpad or `nextflow-config` config, and the `plugins` input, in that order. A later entry for the same plugin replaces the earlier version. If the action cannot read the file, the launch fails. It reads only top-level `plugins` blocks, not ones in profiles or included files.
 
 ### Nextflow v2 parser
 
