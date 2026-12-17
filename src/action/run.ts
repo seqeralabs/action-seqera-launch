@@ -1,6 +1,11 @@
 import * as core from "@actions/core";
 import { Effect } from "effect";
-import { createSeqeraClient, type SeqeraClient, type SeqeraHttpTransport } from "../api/client.js";
+import {
+  createSeqeraClient,
+  defaultHttpTransport,
+  type SeqeraClient,
+  type SeqeraHttpTransport,
+} from "../api/client.js";
 import { createWorkflowLaunch, listComputeEnvs } from "../api/endpoints.js";
 import { resolveComputeEnv } from "./compute-env.js";
 import {
@@ -19,6 +24,7 @@ import {
 import { workspaceRef, workflowWatchUrl } from "../monitoring/workflow-url.js";
 import { readActionInputs, type ActionInputs } from "./inputs.js";
 import { overlayLaunch, savedToRequest } from "./overlay.js";
+import { fetchPipelineConfig, mergePlugins, pluginIds, pluginsBlock } from "./plugins.js";
 import { buildActionOutputOptions, setActionOutputs } from "./outputs.js";
 const USER_AGENT = "seqeralabs/action-seqera-launch";
 
@@ -128,9 +134,33 @@ function prepareLaunch(client: SeqeraClient, inputs: ActionInputs, saved: SavedL
   });
 }
 
-// The transport parameter exists so tests can drive the whole run against a mock API.
-export function runAction(http?: SeqeraHttpTransport) {
+// A plugins block in configText replaces the pipeline's own, so restate the
+// repo's plugins and any already in configText, then the action's. Runs after
+// any Launchpad save so the saved config never pins today's repo plugins.
+function appendPlugins(
+  http: SeqeraHttpTransport,
+  launch: ApiWorkflowLaunchRequest,
+  plugins: readonly string[],
+  githubToken: string,
+) {
   return Effect.gen(function* () {
+    const repoConfig = yield* fetchPipelineConfig(
+      http,
+      launch.pipeline ?? "",
+      launch.revision,
+      githubToken,
+    );
+    const ids = mergePlugins(pluginIds(repoConfig), pluginIds(launch.configText ?? ""), plugins);
+    const block = pluginsBlock(ids);
+    launch.configText = launch.configText === undefined ? block : `${launch.configText}\n${block}`;
+    core.info(`Launching with plugins: ${ids.join(", ")}`);
+  });
+}
+
+// The transport parameter exists so tests can drive the whole run against a mock API.
+export function runAction(transport?: SeqeraHttpTransport) {
+  return Effect.gen(function* () {
+    const http = transport ?? defaultHttpTransport();
     const inputs = yield* readActionInputs();
     const client = createSeqeraClient(
       {
@@ -166,6 +196,10 @@ export function runAction(http?: SeqeraHttpTransport) {
         prepared = yield* prepareLaunch(client, inputs, result.launch);
         core.info(`Using Launchpad pipeline '${inputs.launchpadName}' created by another job`);
       }
+    }
+
+    if (inputs.plugins !== undefined) {
+      yield* appendPlugins(http, prepared.launchRequest, inputs.plugins, inputs.githubToken);
     }
 
     const launched = yield* createWorkflowLaunch(

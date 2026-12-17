@@ -64,6 +64,19 @@ inputs:
     description: Script to run before the pipeline
     required: false
 
+  # A plugins block in nextflow-config replaces the pipeline's plugins. This
+  # input adds to them instead by restating them from the repo's config.
+  plugins:
+    description: >-
+      Nextflow plugins to add to the pipeline's own, one per line or
+      comma-separated, e.g. nf-slack@0.5.0. Reads the pipeline's
+      nextflow.config from GitHub at the launch revision
+    required: false
+  github-token:
+    description: Token to read the pipeline's nextflow.config when plugins is set
+    required: false
+    default: ${{ github.token }}
+
   # Added in v1; absent from action-tower-launch.
   post-run-script:
     description: Script to run after the pipeline
